@@ -25,7 +25,7 @@ project is consistently further along than any stored summary suggests, and this
 repo has already caught real bugs (a route-mount line, a stale file) that only
 showed up by checking the disk directly rather than trusting memory.
 
-**Infra:** Render (Frankfurt, GDPR-aligned) with managed PostgreSQL, Next.js
+**Infra:** Render web service (Frankfurt, GDPR-aligned) + Neon PostgreSQL (aws-eu-central-1, direct connection — see render.yaml), Next.js
 frontend on Vercel, GitHub Actions CI/CD.
 
 ---

@@ -5,31 +5,19 @@
 # applying this Blueprint (the API has no "apply blueprint" endpoint, and the
 # dashboard was not available at the time). This file has been reconciled to
 # match what actually exists, so the two no longer disagree:
-#   database    pos-postgres  dpg-daentv6q1p3s73a5ke0g-a  (frankfurt, free)
 #   web service pos-api       srv-daenvfn40ujc7381dtb0    (frankfurt, free)
 #                             https://pos-api-52vj.onrender.com
-
-databases:
-  - name: pos-postgres
-    databaseName: pos_production
-    # FREE tier. Render EXPIRES a free database 30 days after creation and it
-    # has no backups - the live one expires 2026-10-06. Switch to
-    # basic-256mb (paid, includes backups + point-in-time recovery) before any
-    # real shop data goes in.
-    #
-    # Render also appends a suffix when the requested databaseName is already
-    # taken, so the live database is actually named pos_production_xgtn. That
-    # name is only ever read from DATABASE_URL, so nothing in the app cares.
-    plan: free
-    postgresMajorVersion: '16' # matches the Postgres version used in local dev/test (see docker setup)
-    region: frankfurt # EU region, chosen for GDPR-friendly hosting (see Module 0 planning)
+#
+# The database is NOT on Render - it is hosted on Neon (AWS eu-central-1,
+# Frankfurt, same region as this service and still GDPR-aligned). Its
+# connection string is set by hand as DATABASE_URL below.
 
 services:
   - type: web
     name: pos-api
     runtime: node
     plan: free
-    region: frankfurt # MUST match the database's region - an internal DATABASE_URL does not resolve across regions
+    region: frankfurt # keep next to the Neon database (aws-eu-central-1) for latency
     branch: master # must match the repo's actual default branch (origin/HEAD -> origin/master)
     autoDeployTrigger: commit
     # --include=dev is load-bearing: NODE_ENV=production (set below) makes npm
@@ -40,9 +28,8 @@ services:
     # preDeployCommand REQUIRES A PAID INSTANCE TYPE - it is silently
     # unavailable on `plan: free`, so it is commented out to match the live
     # service. While on free, migrations must be run by hand against the
-    # database's EXTERNAL connection string (its ipAllowList blocks external
-    # connections by default, so add your IP, run, then remove it):
-    #   DATABASE_URL="<external-url>?sslmode=verify-full" \
+    # Neon DIRECT connection string (the same one DATABASE_URL holds):
+    #   DATABASE_URL="<neon-direct-url>" \
     #     npx node-pg-migrate up --migrations-dir src/db/migrations
     # Uncomment this the moment the plan moves to starter or above.
     # preDeployCommand: npm run migrate:up
@@ -51,10 +38,13 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      # Neon's DIRECT connection string (host WITHOUT "-pooler"), ending in
+      # ?sslmode=require. Not the pooled one: it is PgBouncer in transaction
+      # mode, which rejects pool.js's statement_timeout startup parameter and
+      # breaks node-pg-migrate's session advisory lock. One instance x pool
+      # of 10 is well inside Neon's direct-connection limit.
       - key: DATABASE_URL
-        fromDatabase:
-          name: pos-postgres
-          property: connectionString
+        sync: false
       - key: CORS_ALLOWED_ORIGINS
         sync: false # set manually in the Render dashboard once the dashboard's real domain is known
       # Optional. A single domain suffix (e.g. '.vercel.app') whose subdomains

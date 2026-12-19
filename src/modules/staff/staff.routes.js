@@ -52,6 +52,12 @@ router.patch(
   validateBody(updateStaffSchema),
   staffController.updateStaff
 );
+router.post(
+  '/:staffId/reset-pin',
+  requireActiveBillingForShop,
+  validateParams(staffIdParamSchema),
+  staffController.resetStaffPin
+);
 router.delete(
   '/:staffId',
   requireActiveBillingForShop,

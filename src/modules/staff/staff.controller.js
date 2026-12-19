@@ -26,6 +26,11 @@ export const updateStaff = asyncHandler(async (req, res) => {
   res.status(200).json(staff);
 });
 
+export const resetStaffPin = asyncHandler(async (req, res) => {
+  const staff = await staffService.resetStaffPin(req.actor, req.params.shopId, req.params.staffId);
+  res.status(200).json(staff);
+});
+
 export const deactivateStaff = asyncHandler(async (req, res) => {
   await staffService.deactivateStaffMember(req.actor, req.params.shopId, req.params.staffId);
   res.status(200).json({ message: 'Staff member deactivated.' });

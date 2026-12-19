@@ -1519,6 +1519,17 @@ say "plan and code at the same time." When this is granted:
   refusing them would lose real sales). 4 tests in `orderClockIn.test.js`;
   **proven non-vacuous** by disabling the throw (exactly the clocked-in test fails).
 
+- **Staff PIN reset (2026-12-19)** — requested: a forgotten PIN must be
+  recoverable by the owner or a manager. **Chosen over storing viewable PINs**
+  (asked directly): PINs stay bcrypt-only, so nobody can read one back and sign
+  in as a colleague, and the till's "who did what" stays reliable.
+  `POST /shops/:shopId/staff/:staffId/reset-pin`: same gate as editing
+  (`manage_staff` + strict outrank, owner always). New 8-digit PIN returned once.
+  `updatePinHash` + `revokeAllSessionsForStaff` run in one transaction, reusing
+  `changePin`'s helpers. 3 tests in `staffResetPin.test.js`; **proven
+  non-vacuous** by dropping session revocation (exactly the owner-reset test
+  fails).
+
 ### Remaining
 
 #### Module 11 — Loyalty/Rewards Program

@@ -271,6 +271,7 @@ Every endpoint, one row each. `owner` = owner JWT only; `either` =
 | GET | `/api/shops/:shopId/staff` | — (scope only) |
 | GET | `/api/shops/:shopId/staff/:staffId` | — (scope only) |
 | PATCH · DELETE | `/api/shops/:shopId/staff/:staffId` | `manage_staff` + outrank |
+| POST | `/api/shops/:shopId/staff/:staffId/reset-pin` | `manage_staff` + outrank — returns a new `pin` once (like creation); old PIN stops working and all their sessions end. PINs are stored hashed and can never be read back. |
 | GET | `/api/staff-permissions/shop/:shopId/audit-log` | `grant_permissions` |
 | GET | `/api/staff-permissions/:staffId` | — (scope only) |
 | POST | `/api/staff-permissions/:staffId` | `grant_permissions` + outrank |

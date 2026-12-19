@@ -4,6 +4,8 @@ import { AppError } from '../../utils/AppError.js';
 import { ROLE_RANK, PERMISSIONS, hasEffectivePermission } from './permissions.js';
 import { resolveActorAuthority } from './actorAuthority.js';
 import * as staffRepository from './staff.repository.js';
+import * as staffAuthRepository from '../staffAuth/staffAuth.repository.js';
+import { withTransaction } from '../../db/pool.js';
 
 const PIN_SALT_ROUNDS = 12;
 const POSTGRES_UNIQUE_VIOLATION = '23505';
@@ -131,6 +133,38 @@ export async function updateStaffMember(actor, shopId, staffId, data) {
 
   const updated = await staffRepository.updateStaff(targetStaff.id, data);
   return toResponse(updated);
+}
+
+/**
+ * A forgotten PIN: the owner, or staff with MANAGE_STAFF who outrank the
+ * person (same rule as editing them), issues a new one. PINs are only ever
+ * stored hashed, so this - not "view PIN" - is the recovery path (confirmed
+ * directly). The new PIN is revealed once, like at creation, and every
+ * existing session for the person ends in the same transaction, so someone
+ * signed in with the old PIN is signed out.
+ */
+export async function resetStaffPin(actor, shopId, staffId) {
+  const { role: actorRole, activeOverridePermissions: actorOverrides } = await resolveActorAuthority(
+    actor,
+    shopId
+  );
+  const targetStaff = await staffRepository.findActiveStaffByIdForShop(staffId, shopId);
+  if (!targetStaff) {
+    throw new AppError('Staff member not found', 404);
+  }
+  if (!hasEffectivePermission(actorRole, actorOverrides, PERMISSIONS.MANAGE_STAFF)) {
+    throw new AppError('You do not have permission to manage staff', 403);
+  }
+  assertOutranks(actorRole, targetStaff.role, 'reset the PIN of');
+
+  const rawPin = generateEightDigitCode();
+  const pinHash = await bcrypt.hash(rawPin, PIN_SALT_ROUNDS);
+  await withTransaction(async (client) => {
+    await staffAuthRepository.updatePinHash(targetStaff.id, pinHash, client);
+    await staffAuthRepository.revokeAllSessionsForStaff(targetStaff.id, client);
+  });
+
+  return { ...toResponse(targetStaff), pin: rawPin };
 }
 
 export async function deactivateStaffMember(actor, shopId, staffId) {

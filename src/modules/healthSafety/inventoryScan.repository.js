@@ -2,7 +2,7 @@ import { query } from '../../db/pool.js';
 
 const SCAN_COLUMNS = `s.id, s.shop_id, s.inventory_item_id, s.sku, s.state,
                       s.shelf_life_days_used, s.scanned_at, s.expires_on,
-                      s.created_at, s.updated_at`;
+                      s.scanned_by_name, s.created_at, s.updated_at`;
 
 // Joined for the item's name/unit only (display purposes) - deliberately
 // NOT quantity_on_hand or low_stock_threshold. This endpoint is gated on
@@ -20,19 +20,19 @@ const ITEM_JOIN = `JOIN inventory_items ii ON ii.id = s.inventory_item_id`;
  */
 export async function createScan(
   shopId,
-  { inventoryItemId, sku, state, shelfLifeDaysUsed, expiresOn }
+  { inventoryItemId, sku, state, shelfLifeDaysUsed, expiresOn, scannedByName }
 ) {
   const { rows } = await query(
     `WITH inserted AS (
        INSERT INTO inventory_item_scans
-         (shop_id, inventory_item_id, sku, state, shelf_life_days_used, expires_on)
-       VALUES ($1, $2, $3, $4, $5, $6)
+         (shop_id, inventory_item_id, sku, state, shelf_life_days_used, expires_on, scanned_by_name)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
        RETURNING *
      )
      SELECT ${SCAN_COLUMNS}, ii.name AS item_name, ii.unit AS item_unit
      FROM inserted s
      ${ITEM_JOIN}`,
-    [shopId, inventoryItemId, sku, state, shelfLifeDaysUsed, expiresOn]
+    [shopId, inventoryItemId, sku, state, shelfLifeDaysUsed, expiresOn, scannedByName]
   );
   return rows[0];
 }
@@ -81,6 +81,17 @@ export async function listLatestScansForShop(shopId) {
     [shopId]
   );
   return rows;
+}
+
+/** The scanning person's current name, snapshotted onto the scan. */
+export async function findActorName(actor) {
+  const { rows } = await query(
+    actor.type === 'staff'
+      ? `SELECT full_name FROM staff WHERE id = $1`
+      : `SELECT full_name FROM users WHERE id = $1`,
+    [actor.id]
+  );
+  return rows[0]?.full_name ?? null;
 }
 
 // --- Print log (8.3) ---

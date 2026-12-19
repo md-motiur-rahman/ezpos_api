@@ -318,3 +318,30 @@ test('a Shift Manager (no VIEW_INVENTORY by default) can list scans, via PERFORM
   assert.equal(res.status, 200);
   assert.equal(res.body.length, 1);
 });
+
+// --- Who scanned (the opened log) ---
+
+test('each scan records who made it, owner or staff, and the history returns it', async () => {
+  const { header, shopId } = await setupOwnerWithShop();
+  await createItem(header, shopId, { name: 'Milk', unit: 'l', sku: 'MILK-WHO', shelfLifeOpenedDays: 3 });
+  const server = await insertStaff(shopId, 'server');
+  const serverHeader = await staffHeaderFor(shopId, server.staffIdCode);
+
+  const byOwner = await request(app)
+    .post(`/api/shops/${shopId}/inventory-scans`)
+    .set('Authorization', header)
+    .send({ sku: 'MILK-WHO', state: 'opened' });
+  const byServer = await request(app)
+    .post(`/api/shops/${shopId}/inventory-scans`)
+    .set('Authorization', serverHeader)
+    .send({ sku: 'MILK-WHO', state: 'opened' });
+
+  assert.equal(byOwner.body.scannedByName, 'Test Owner');
+  assert.equal(byServer.body.scannedByName, 'Test server');
+
+  const history = await request(app).get(`/api/shops/${shopId}/inventory-scans`).set('Authorization', header);
+  assert.deepEqual(
+    history.body.map((s) => s.scannedByName).sort(),
+    ['Test Owner', 'Test server']
+  );
+});

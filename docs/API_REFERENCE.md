@@ -340,6 +340,8 @@ Note the shape: `:staffId` alone, **no `:shopId`** except on the audit log.
 
 ### Health & safety — either token · **all `perform_health_safety`**
 
+Every scan response carries `scannedByName`: who scanned it (owner or staff), snapshotted at scan time; `null` on scans made before it was recorded.
+
 | Method | Path |
 |---|---|
 | POST · GET | `/api/shops/:shopId/inventory-scans` |

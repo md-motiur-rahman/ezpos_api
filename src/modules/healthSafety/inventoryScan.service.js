@@ -53,6 +53,8 @@ function toResponse(row) {
     shelfLifeDaysUsed: row.shelf_life_days_used,
     scannedAt: row.scanned_at,
     expiresOn: formatLocalDate(row.expires_on),
+    // Who scanned it, as named at the time; null for scans made before this was recorded.
+    scannedByName: row.scanned_by_name,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -102,6 +104,7 @@ export async function createScan(actor, shopId, { sku, state }) {
     state,
     shelfLifeDaysUsed: shelfLifeDays,
     expiresOn: calculateExpiresOn(shelfLifeDays),
+    scannedByName: await scanRepository.findActorName(actor),
   });
   return toResponse(scan);
 }

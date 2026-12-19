@@ -1530,6 +1530,14 @@ say "plan and code at the same time." When this is granted:
   non-vacuous** by dropping session revocation (exactly the owner-reset test
   fails).
 
+- **Who scanned (2026-12-19)** — for the opened log. Migration `1790100000000`
+  adds `inventory_item_scans.scanned_by_name`: a snapshot of the owner's or
+  staff member's name at scan time, chosen over a foreign key so the log still
+  says who it was after a rename or after they leave. Returned as
+  `scannedByName` on every scan response; null on older scans. Test in
+  `inventoryScan.test.js`; **proven non-vacuous** by saving null (exactly that
+  test fails).
+
 ### Remaining
 
 #### Module 11 — Loyalty/Rewards Program

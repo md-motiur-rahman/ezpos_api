@@ -352,6 +352,12 @@ Note the shape: `:staffId` alone, **no `:shopId`** except on the audit log.
 
 ### Orders / till — either token
 
+**Clocked-in rule:** in a shop with the rota on, a **staff** caller must be clocked in
+for every till change — create order, add items, both discounts, cancel, void, payment,
+refund — or gets **409 `Clock in before using the till`** (after the permission check,
+so a missing permission is still 403). Reads, the owner, rota-off shops and
+`POST /orders/sync` (offline sales already happened) are exempt.
+
 | Method | Path | Staff permission |
 |---|---|---|
 | POST · GET | `/api/shops/:shopId/orders` | `access_till` |

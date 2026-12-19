@@ -7,6 +7,7 @@ import * as shopMenuService from '../menu/shopMenu.service.js';
 import * as orderRepository from './order.repository.js';
 import * as shopRepository from '../shop/shop.repository.js';
 import * as companyRepository from '../company/company.repository.js';
+import * as attendanceRepository from '../rota/attendance.repository.js';
 import * as paymentProvider from './paymentProvider.js';
 import { broadcastOrderEvent, KDS_EVENTS } from '../kds/kdsSocket.js';
 import { toKdsOrderView } from '../kds/kdsOrderView.js';
@@ -108,6 +109,28 @@ async function requireAccessTill(actor, shopId) {
   const authority = await resolveActorAuthority(actor, shopId);
   assertHasPermission(authority, PERMISSIONS.ACCESS_TILL, 'You do not have permission to access the till');
   return authority;
+}
+
+/**
+ * In a shop with the rota on, a staff member must be clocked in to make any
+ * till change (sell, discount, cancel, void, take or refund payment) -
+ * confirmed directly. Reads stay open, the owner (no attendance of their
+ * own) is never blocked, and offline sync is exempt: those sales already
+ * happened and must never be refused. 409, not 403: it's the actor's
+ * current state, not their permissions, that is wrong, and the message says
+ * exactly what to do.
+ */
+async function requireClockedIn(actor, shopId) {
+  if (actor.type !== 'staff') {
+    return;
+  }
+  const shop = await shopRepository.findActiveShopById(shopId);
+  if (!shop?.rota_enabled) {
+    return;
+  }
+  if (!(await attendanceRepository.findOpenRecordForStaff(actor.id))) {
+    throw new AppError('Clock in before using the till', 409);
+  }
 }
 
 /**
@@ -649,6 +672,7 @@ async function writeResolvedItems(orderId, resolvedLines) {
 
 export async function createOrder(actor, shopId, data) {
   await requireAccessTill(actor, shopId);
+  await requireClockedIn(actor, shopId);
 
   const resolvedMenu = await shopMenuService.getResolvedMenu(actor, shopId);
   const resolvedLines = data.items.map((line) => resolveOrderLine(resolvedMenu, line));
@@ -712,6 +736,7 @@ export async function getOrder(actor, shopId, orderId) {
  */
 export async function addItemsToOrder(actor, shopId, orderId, data) {
   await requireAccessTill(actor, shopId);
+  await requireClockedIn(actor, shopId);
   const order = await getOrderOrThrow(shopId, orderId);
 
   if (order.status !== 'open') {
@@ -750,6 +775,7 @@ const CLEARED_DISCOUNT = { discountType: null, discountValue: null, reason: null
  */
 export async function setOrderDiscount(actor, shopId, orderId, data) {
   await requireApplyDiscount(actor, shopId);
+  await requireClockedIn(actor, shopId);
   const order = await getOrderOrThrow(shopId, orderId);
 
   if (order.status !== 'open') {
@@ -786,6 +812,7 @@ export async function setOrderDiscount(actor, shopId, orderId, data) {
  */
 export async function setOrderItemDiscount(actor, shopId, orderId, orderItemId, data) {
   await requireApplyDiscount(actor, shopId);
+  await requireClockedIn(actor, shopId);
   const order = await getOrderOrThrow(shopId, orderId);
 
   if (order.status !== 'open') {
@@ -839,6 +866,7 @@ function requireOpenOrder(order) {
  */
 export async function cancelOrder(actor, shopId, orderId, data) {
   await requireAccessTill(actor, shopId);
+  await requireClockedIn(actor, shopId);
   const order = await getOrderOrThrow(shopId, orderId);
   requireOpenOrder(order);
 
@@ -866,6 +894,7 @@ export async function cancelOrder(actor, shopId, orderId, data) {
  */
 export async function voidOrderItem(actor, shopId, orderId, orderItemId, data) {
   await requireAccessTill(actor, shopId);
+  await requireClockedIn(actor, shopId);
   const order = await getOrderOrThrow(shopId, orderId);
   requireOpenOrder(order);
 
@@ -1187,6 +1216,7 @@ function usesPlatformCardProcessing(company) {
  */
 export async function recordPayment(actor, shopId, orderId, data) {
   await requireAccessTill(actor, shopId);
+  await requireClockedIn(actor, shopId);
   const order = await getOrderOrThrow(shopId, orderId);
 
   const { createdPayment } = await withTransaction(async (client) => {
@@ -1332,6 +1362,7 @@ export async function recordPayment(actor, shopId, orderId, data) {
  */
 export async function refundPayment(actor, shopId, orderId, paymentId, data) {
   await requireApplyDiscount(actor, shopId);
+  await requireClockedIn(actor, shopId);
   const order = await getOrderOrThrow(shopId, orderId);
 
   if (!REFUNDABLE_ORDER_STATUSES.includes(order.status)) {

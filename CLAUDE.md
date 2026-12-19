@@ -1509,6 +1509,16 @@ say "plan and code at the same time." When this is granted:
     that ingredient, so this shop's recipes on the old name stop deducting here.
     Allergens are per name, so shared by every shop.
 
+- **Clocked in to use the till (2026-12-19)** — requested directly: with the
+  shop's rota on, staff must be clocked in to serve. `requireClockedIn` in
+  `order.service.js` runs after the permission gate on all 8 till mutations
+  (create, add items, both discounts, cancel, void, payment, refund) → **409**
+  `Clock in before using the till`. 409 over 403 because it's the actor's state,
+  not their permissions. **Exempt**: reads, the owner (no attendance of their own),
+  rota-off shops (the default) and offline sync (those sales already happened —
+  refusing them would lose real sales). 4 tests in `orderClockIn.test.js`;
+  **proven non-vacuous** by disabling the throw (exactly the clocked-in test fails).
+
 ### Remaining
 
 #### Module 11 — Loyalty/Rewards Program

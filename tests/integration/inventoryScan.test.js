@@ -114,7 +114,7 @@ test('scanning a sealed item calculates expiry from shelfLifeDays', async () => 
   assert.equal(res.status, 201);
   assert.equal(res.body.inventoryItemId, item.id);
   assert.equal(res.body.itemName, 'Milk');
-  assert.equal(res.body.unit, 'L');
+  assert.equal(res.body.unit, 'l');
   assert.equal(res.body.state, 'sealed');
   assert.equal(res.body.shelfLifeDaysUsed, 14);
   assert.equal(res.body.expiresOn, todayPlusDaysUtc(14));
@@ -179,7 +179,7 @@ test('scanning as sealed when shelfLifeDays is not configured is a 400', async (
   const { header, shopId } = await setupOwnerWithShop();
   await createItem(header, shopId, {
     name: 'Untracked Item',
-    unit: 'each',
+    unit: 'pcs',
     sku: 'UNTRACKED-001',
     shelfLifeOpenedDays: 3,
   });
@@ -196,7 +196,7 @@ test('scanning as opened when shelfLifeOpenedDays is not configured is a 400', a
   const { header, shopId } = await setupOwnerWithShop();
   await createItem(header, shopId, {
     name: 'Untracked Item',
-    unit: 'each',
+    unit: 'pcs',
     sku: 'UNTRACKED-002',
     shelfLifeDays: 14,
   });

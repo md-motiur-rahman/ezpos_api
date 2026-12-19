@@ -400,6 +400,8 @@ function toIngredientResponse(ingredient) {
     name: ingredient.name,
     unit: ingredient.unit,
     allergens: ingredient.allergens,
+    // Only on the company ingredient list (see listActiveIngredientsForCompany).
+    ...(ingredient.stock_shop_ids && { stockShopIds: ingredient.stock_shop_ids }),
     createdAt: ingredient.created_at,
     updatedAt: ingredient.updated_at,
   };

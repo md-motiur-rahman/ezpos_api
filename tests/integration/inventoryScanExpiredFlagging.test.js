@@ -269,7 +269,7 @@ test('resolving with a wastageLogId that does NOT cover this item is rejected', 
     sku: 'MILK-001',
     shelfLifeDays: 14,
   });
-  const otherItem = await createItem(header, shopId, { name: 'Bread', unit: 'each', quantityOnHand: 5 });
+  const otherItem = await createItem(header, shopId, { name: 'Bread', unit: 'pcs', quantityOnHand: 5 });
   const scanId = await insertScanDirectly(shopId, item.id, {
     sku: 'MILK-001',
     state: 'sealed',
@@ -306,7 +306,7 @@ test('resolving with a wastageLogId from another shop is a 404', async () => {
     expiresOn: '2020-01-01',
   });
 
-  const itemB = await createItem(headerB, shopBId, { name: 'Bread', unit: 'each', quantityOnHand: 5 });
+  const itemB = await createItem(headerB, shopBId, { name: 'Bread', unit: 'pcs', quantityOnHand: 5 });
   const foreignWastageLog = await createWastageLog(headerB, shopBId, [
     { inventoryItemId: itemB.id, quantityWasted: 1, reason: 'damaged' },
   ]);

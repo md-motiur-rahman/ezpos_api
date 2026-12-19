@@ -241,7 +241,7 @@ test('GET /latest returns one row per item across multiple items', async () => {
 test('an item that has never been scanned does not appear in /latest', async () => {
   const { header, shopId } = await setupOwnerWithShop();
   await createItem(header, shopId, { name: 'Milk', unit: 'L', sku: 'MILK-001', shelfLifeDays: 14 });
-  await createItem(header, shopId, { name: 'Never Scanned', unit: 'each', sku: 'NEVER-001' });
+  await createItem(header, shopId, { name: 'Never Scanned', unit: 'pcs', sku: 'NEVER-001' });
 
   await createScan(header, shopId, 'MILK-001', 'sealed');
 

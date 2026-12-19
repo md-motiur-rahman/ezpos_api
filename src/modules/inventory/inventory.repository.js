@@ -4,11 +4,14 @@ import { buildUpdateSet, detachRelationship } from '../../utils/sql.js';
 const COLUMNS = `id, shop_id, name, unit, quantity_on_hand, low_stock_threshold,
                  shelf_life_days, shelf_life_opened_days, sku, created_at, updated_at`;
 
+// `db` is a transaction client when the caller needs the write to commit
+// together with the stock item's recipe ingredient (stockIngredient.service.js).
 export async function createItem(
   shopId,
-  { name, unit, quantityOnHand, lowStockThreshold, shelfLifeDays, shelfLifeOpenedDays, sku }
+  { name, unit, quantityOnHand, lowStockThreshold, shelfLifeDays, shelfLifeOpenedDays, sku },
+  db = { query }
 ) {
-  const { rows } = await query(
+  const { rows } = await db.query(
     `INSERT INTO inventory_items
        (shop_id, name, unit, quantity_on_hand, low_stock_threshold,
         shelf_life_days, shelf_life_opened_days, sku)
@@ -85,7 +88,7 @@ export async function findActiveItemBySkuForShop(sku, shopId) {
   return rows[0] ?? null;
 }
 
-export async function updateItem(id, data) {
+export async function updateItem(id, data, db = { query }) {
   const fieldMap = {
     name: 'name',
     unit: 'unit',
@@ -97,15 +100,15 @@ export async function updateItem(id, data) {
   };
   const { clause, values } = buildUpdateSet(fieldMap, data);
   values.push(id);
-  const { rows } = await query(
+  const { rows } = await db.query(
     `UPDATE inventory_items SET ${clause} WHERE id = $${values.length} RETURNING ${COLUMNS}`,
     values
   );
   return rows[0];
 }
 
-export async function softDeleteItem(id) {
-  await query(`UPDATE inventory_items SET deleted_at = now(), updated_at = now() WHERE id = $1`, [id]);
+export async function softDeleteItem(id, db = { query }) {
+  await db.query(`UPDATE inventory_items SET deleted_at = now(), updated_at = now() WHERE id = $1`, [id]);
 }
 
 // --- Item <-> supplier linking (7.4) ---

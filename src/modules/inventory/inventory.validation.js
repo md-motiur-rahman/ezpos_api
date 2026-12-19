@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { ALLERGENS } from '../menu/allergens.js';
+import { INVENTORY_UNITS } from './units.js';
 
 // Shared by create (optional) and update (nullable + optional) below -
 // whole days, strictly positive: 0 isn't a meaningful shelf life, and
@@ -13,11 +15,22 @@ const shelfLifeDaysSchema = z
 // never required - same shape as the shelf-life fields below (8.2).
 const skuSchema = z.string().trim().min(1, 'sku cannot be empty');
 
+// Lower-cased first so 'KG' or 'L' typed by hand still lands on a known unit.
+const unitSchema = z.preprocess(
+  (value) => (typeof value === 'string' ? value.trim().toLowerCase() : value),
+  z.enum(INVENTORY_UNITS, { message: `Unit must be one of: ${INVENTORY_UNITS.join(', ')}` })
+);
+
+// Stored on the stock item's recipe ingredient, so every dish using it
+// inherits them.
+const allergensSchema = z.array(z.enum(ALLERGENS));
+
 export const createInventoryItemSchema = z.object({
   name: z.string().trim().min(1, 'Item name is required'),
-  unit: z.string().trim().min(1, 'Unit is required'),
+  unit: unitSchema,
   quantityOnHand: z.number().min(0, 'quantityOnHand cannot be negative').optional(),
   lowStockThreshold: z.number().min(0, 'lowStockThreshold cannot be negative').optional(),
+  allergens: allergensSchema.optional(),
   shelfLifeDays: shelfLifeDaysSchema.optional(),
   shelfLifeOpenedDays: shelfLifeDaysSchema.optional(),
   sku: skuSchema.optional(),
@@ -25,7 +38,8 @@ export const createInventoryItemSchema = z.object({
 
 export const updateInventoryItemSchema = z.object({
   name: z.string().trim().min(1, 'Item name is required').optional(),
-  unit: z.string().trim().min(1, 'Unit is required').optional(),
+  unit: unitSchema.optional(),
+  allergens: allergensSchema.optional(),
   quantityOnHand: z.number().min(0, 'quantityOnHand cannot be negative').optional(),
   // Nullable AND optional, deliberately different from the other fields:
   // omitting this key leaves the threshold untouched, but explicitly

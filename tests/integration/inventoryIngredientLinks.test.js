@@ -119,11 +119,13 @@ test('an owner can link an ingredient to an inventory item with a conversion fac
     .set('Authorization', header);
 
   assert.equal(listRes.status, 200);
-  assert.equal(listRes.body.length, 1);
-  assert.equal(listRes.body[0].ingredientId, ingredientId);
-  assert.equal(listRes.body[0].conversionFactor, 0.001);
+  // Two links: the stock item's own "Flour Sack" ingredient, made when the
+  // item was created (stockIngredient.service.js), plus the one added here.
+  assert.equal(listRes.body.length, 2);
+  const link = listRes.body.find((l) => l.ingredientId === ingredientId);
+  assert.equal(link.conversionFactor, 0.001);
   // The INGREDIENT's unit, not the stock item's - the whole point of the factor
-  assert.equal(listRes.body[0].unit, 'g');
+  assert.equal(link.unit, 'g');
 });
 
 test('conversionFactor defaults to 1 when omitted', async () => {
@@ -131,7 +133,7 @@ test('conversionFactor defaults to 1 when omitted', async () => {
   const ingredientId = await createIngredient(header, 'Tomato', 'each');
   const itemId = await createInventoryItem(header, shopId, {
     name: 'Tomatoes',
-    unit: 'each',
+    unit: 'pcs',
     quantityOnHand: 100,
   });
 
@@ -144,7 +146,7 @@ test('conversionFactor defaults to 1 when omitted', async () => {
     .get(`/api/shops/${shopId}/inventory-items/${itemId}/ingredient-links`)
     .set('Authorization', header);
 
-  assert.equal(listRes.body[0].conversionFactor, 1);
+  assert.equal(listRes.body.find((l) => l.ingredientId === ingredientId).conversionFactor, 1);
 });
 
 test('a zero or negative conversionFactor is rejected', async () => {
@@ -264,7 +266,7 @@ test('the conversion factor can be changed via PATCH', async () => {
   const listRes = await request(app)
     .get(`/api/shops/${shopId}/inventory-items/${itemId}/ingredient-links`)
     .set('Authorization', header);
-  assert.equal(listRes.body[0].conversionFactor, 0.002);
+  assert.equal(listRes.body.find((l) => l.ingredientId === ingredientId).conversionFactor, 0.002);
 });
 
 test('PATCHing a link that does not exist is a 404', async () => {
@@ -349,7 +351,7 @@ test('a Chef (VIEW_INVENTORY only) can read links but not create them', async ()
     .get(`/api/shops/${shopId}/inventory-items/${itemId}/ingredient-links`)
     .set('Authorization', chefHeader);
   assert.equal(readRes.status, 200);
-  assert.equal(readRes.body.length, 1);
+  assert.ok(readRes.body.some((l) => l.ingredientId === ingredientId));
 
   const otherIngredientId = await createIngredient(header, 'Sugar', 'g');
   const writeRes = await request(app)

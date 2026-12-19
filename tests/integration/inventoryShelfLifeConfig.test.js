@@ -87,7 +87,7 @@ test('an item created with neither shelf-life field has both as null', async () 
   const res = await request(app)
     .post(`/api/shops/${shopId}/inventory-items`)
     .set('Authorization', header)
-    .send({ name: 'Canned Beans', unit: 'each' });
+    .send({ name: 'Canned Beans', unit: 'pcs' });
 
   assert.equal(res.status, 201);
   assert.equal(res.body.shelfLifeDays, null);

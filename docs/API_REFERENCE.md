@@ -634,10 +634,27 @@ Reads need **`view_inventory`**, mutations **`manage_inventory`** — reads incl
 unlike the menu. Stock is back-of-house.
 
 `POST` / `PATCH` body: `{ name, unit, quantityOnHand?, lowStockThreshold?,
-shelfLifeDays?, shelfLifeOpenedDays?, sku? }`. On `PATCH` every field is optional
+shelfLifeDays?, shelfLifeOpenedDays?, sku?, allergens? }`. On `PATCH` every field is optional
 and `lowStockThreshold`, `shelfLifeDays`, `shelfLifeOpenedDays` and `sku` are
 **nullable** — see [§9](#9-cross-cutting-rules).
 
+- **`unit` is one of `kg`, `g`, `l`, `ml`, `pcs`** (case-insensitive on input,
+  returned lower-case; anything else is a 400). Stock created before this rule may
+  still carry another unit and keeps working 1:1.
+- Quantities (`quantityOnHand`, `lowStockThreshold`) are stored to **3 decimal
+  places**.
+- **Stock items are the recipe ingredients.** Creating stock also creates (or
+  reuses, matched by name ignoring case + recipe unit) a company-level ingredient
+  measured in the stock's smallest unit — `g` for kg/g, `ml` for l/ml, `pcs` — and
+  links this shop's stock to it with the factor the units imply (kg → 0.001). So a
+  recipe line "Chicken, 200" (g) sold once takes 0.2 kg off "Chicken, kg". Responses
+  carry `ingredientId` (use it in recipe routes) and `allergens` (stored on that
+  ingredient, so every shop's stock of the same name shares them).
+- Same name (any case) + same kind of unit twice in **one shop** → **409**. Across
+  shops the name is shared: each sale deducts the selling shop's own stock.
+- Renaming / changing units keeps recipes attached where it can. Changing between
+  kinds (weight ↔ volume ↔ pieces) while the ingredient is in a recipe → **409**.
+- Deleting stock removes its link; its ingredient is retired unless a recipe uses it.
 - `isLowStock` is **computed at response time** from `quantityOnHand` vs
   `lowStockThreshold`. Never send it; it is never stored.
 - `sku` is unique **per shop** (409 on duplicate). The same barcode legitimately
@@ -655,10 +672,11 @@ At most one default per item; setting a new one swaps atomically.
 `conversionFactor` = inventory units per 1 ingredient unit — a recipe in grams
 against stock held in 25 kg sacks. One link per `(shop, ingredient)`.
 
-> **An ingredient with no link is silently skipped at deduction time.** The API will
-> not error, so stock quietly fails to move. The frontend should surface unlinked
-> ingredients as a **setup warning** on the inventory screen — this is the single
-> most likely cause of "why isn't my stock going down".
+These routes still work, but stock creation now makes the link itself (above), so
+clients don't need them. An ingredient with no link in the selling shop is still
+silently skipped at deduction time. `GET /api/companies/mine/ingredients` returns
+`stockShopIds` per ingredient (shops holding live stock of it) so a recipe screen
+can show what will and won't deduct.
 
 **Cross-shop view:** `GET /api/companies/mine/inventory-overview?lowStockOnly=true`
 is **owner JWT only** — no staff role has authority spanning more than one shop.

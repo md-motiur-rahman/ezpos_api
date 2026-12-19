@@ -6,6 +6,13 @@ import * as supplierRepository from '../suppliers/supplier.repository.js';
 import * as companyRepository from '../company/company.repository.js';
 import * as shopRepository from '../shop/shop.repository.js';
 import * as menuRepository from '../menu/menu.repository.js';
+import { pool, withTransaction } from '../../db/pool.js';
+import {
+  setStockAllergens,
+  syncStockIngredient,
+  unlinkItem,
+  withIngredientFields,
+} from './stockIngredient.service.js';
 
 /**
  * Unlike Module 6's menu, reads here are NOT open to every in-scope actor -
@@ -76,11 +83,34 @@ function rethrowAsSkuConflict(err) {
   throw err;
 }
 
+async function companyIdForShop(shopId) {
+  const shop = await shopRepository.findActiveShopById(shopId);
+  if (!shop) {
+    throw new AppError('Shop not found', 404);
+  }
+  return shop.company_id;
+}
+
+async function toResponseWithIngredient(item) {
+  const [response] = await withIngredientFields(pool, [toResponse(item)]);
+  return response;
+}
+
+/**
+ * Creating stock also creates (or reuses, by name) the recipe ingredient it
+ * stands for - see stockIngredient.service.js - in the same transaction, so
+ * a duplicate name rolls the whole thing back.
+ */
 export async function createItem(actor, shopId, data) {
   await requireManageInventory(actor, shopId);
+  const companyId = await companyIdForShop(shopId);
   try {
-    const item = await inventoryRepository.createItem(shopId, data);
-    return toResponse(item);
+    const item = await withTransaction(async (client) => {
+      const created = await inventoryRepository.createItem(shopId, data, client);
+      await syncStockIngredient(client, { item: created, companyId, allergens: data.allergens });
+      return created;
+    });
+    return toResponseWithIngredient(item);
   } catch (err) {
     rethrowAsSkuConflict(err);
   }
@@ -91,7 +121,7 @@ export async function listItems(actor, shopId, { lowStockOnly } = {}) {
   const items = await inventoryRepository.listActiveItemsForShop(shopId, {
     lowStockOnly: lowStockOnly === 'true',
   });
-  return items.map(toResponse);
+  return withIngredientFields(pool, items.map(toResponse));
 }
 
 async function getItemOrThrow(shopId, itemId) {
@@ -105,16 +135,27 @@ async function getItemOrThrow(shopId, itemId) {
 export async function getItem(actor, shopId, itemId) {
   await requireViewInventory(actor, shopId);
   const item = await getItemOrThrow(shopId, itemId);
-  return toResponse(item);
+  return toResponseWithIngredient(item);
 }
 
 export async function updateItem(actor, shopId, itemId, data) {
   await requireManageInventory(actor, shopId);
-  await getItemOrThrow(shopId, itemId);
+  const before = await getItemOrThrow(shopId, itemId);
+  const companyId = await companyIdForShop(shopId);
+  const renamed = data.name !== undefined && data.name !== before.name;
+  const unitChanged = data.unit !== undefined && data.unit !== before.unit;
 
   try {
-    const updated = await inventoryRepository.updateItem(itemId, data);
-    return toResponse(updated);
+    const updated = await withTransaction(async (client) => {
+      const row = await inventoryRepository.updateItem(itemId, data, client);
+      if (renamed || unitChanged) {
+        await syncStockIngredient(client, { item: row, companyId, allergens: data.allergens, unitChanged });
+      } else if (data.allergens !== undefined) {
+        await setStockAllergens(client, { item: row, companyId, allergens: data.allergens });
+      }
+      return row;
+    });
+    return toResponseWithIngredient(updated);
   } catch (err) {
     rethrowAsSkuConflict(err);
   }
@@ -131,13 +172,16 @@ export async function addStock(actor, shopId, itemId, amount) {
   if (!updated) {
     throw new AppError('Inventory item not found', 404);
   }
-  return toResponse(updated);
+  return toResponseWithIngredient(updated);
 }
 
 export async function deleteItem(actor, shopId, itemId) {
   await requireManageInventory(actor, shopId);
   const item = await getItemOrThrow(shopId, itemId);
-  await inventoryRepository.softDeleteItem(item.id);
+  await withTransaction(async (client) => {
+    await inventoryRepository.softDeleteItem(item.id, client);
+    await unlinkItem(client, item.id);
+  });
 }
 
 // --- Item <-> supplier linking (7.4) ---

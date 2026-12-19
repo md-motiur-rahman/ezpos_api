@@ -84,7 +84,7 @@ test('POST creates an item with a sku', async () => {
   const res = await request(app)
     .post(`/api/shops/${shopId}/inventory-items`)
     .set('Authorization', header)
-    .send({ name: 'Cola Can', unit: 'each', sku: '5012345678900' });
+    .send({ name: 'Cola Can', unit: 'pcs', sku: '5012345678900' });
 
   assert.equal(res.status, 201);
   assert.equal(res.body.sku, '5012345678900');
@@ -96,7 +96,7 @@ test('an item created with no sku has it as null', async () => {
   const res = await request(app)
     .post(`/api/shops/${shopId}/inventory-items`)
     .set('Authorization', header)
-    .send({ name: 'Loose Item', unit: 'each' });
+    .send({ name: 'Loose Item', unit: 'pcs' });
 
   assert.equal(res.status, 201);
   assert.equal(res.body.sku, null);
@@ -109,12 +109,12 @@ test('two items in the same shop cannot share a sku', async () => {
   await request(app)
     .post(`/api/shops/${shopId}/inventory-items`)
     .set('Authorization', header)
-    .send({ name: 'Cola Can', unit: 'each', sku: 'DUPLICATE-SKU' });
+    .send({ name: 'Cola Can', unit: 'pcs', sku: 'DUPLICATE-SKU' });
 
   const res = await request(app)
     .post(`/api/shops/${shopId}/inventory-items`)
     .set('Authorization', header)
-    .send({ name: 'Cola Can (mislabelled)', unit: 'each', sku: 'DUPLICATE-SKU' });
+    .send({ name: 'Cola Can (mislabelled)', unit: 'pcs', sku: 'DUPLICATE-SKU' });
 
   assert.equal(res.status, 409);
 });
@@ -124,11 +124,11 @@ test('multiple items in the same shop can each have no sku', async () => {
   const first = await request(app)
     .post(`/api/shops/${shopId}/inventory-items`)
     .set('Authorization', header)
-    .send({ name: 'Item A', unit: 'each' });
+    .send({ name: 'Item A', unit: 'pcs' });
   const second = await request(app)
     .post(`/api/shops/${shopId}/inventory-items`)
     .set('Authorization', header)
-    .send({ name: 'Item B', unit: 'each' });
+    .send({ name: 'Item B', unit: 'pcs' });
 
   assert.equal(first.status, 201);
   assert.equal(second.status, 201);
@@ -141,11 +141,11 @@ test('the same sku can be used in two different shops', async () => {
   const resA = await request(app)
     .post(`/api/shops/${shopAId}/inventory-items`)
     .set('Authorization', header)
-    .send({ name: 'Cola Can', unit: 'each', sku: 'SAME-SKU' });
+    .send({ name: 'Cola Can', unit: 'pcs', sku: 'SAME-SKU' });
   const resB = await request(app)
     .post(`/api/shops/${shopBId}/inventory-items`)
     .set('Authorization', header)
-    .send({ name: 'Cola Can', unit: 'each', sku: 'SAME-SKU' });
+    .send({ name: 'Cola Can', unit: 'pcs', sku: 'SAME-SKU' });
 
   assert.equal(resA.status, 201);
   assert.equal(resB.status, 201);
@@ -158,7 +158,7 @@ test('PATCH sets a sku on an existing item', async () => {
   const item = await request(app)
     .post(`/api/shops/${shopId}/inventory-items`)
     .set('Authorization', header)
-    .send({ name: 'Cola Can', unit: 'each' });
+    .send({ name: 'Cola Can', unit: 'pcs' });
 
   const res = await request(app)
     .patch(`/api/shops/${shopId}/inventory-items/${item.body.id}`)
@@ -174,7 +174,7 @@ test('PATCH with explicit null clears the sku, distinct from omitting it', async
   const item = await request(app)
     .post(`/api/shops/${shopId}/inventory-items`)
     .set('Authorization', header)
-    .send({ name: 'Cola Can', unit: 'each', sku: '5012345678900' });
+    .send({ name: 'Cola Can', unit: 'pcs', sku: '5012345678900' });
 
   const untouchedRes = await request(app)
     .patch(`/api/shops/${shopId}/inventory-items/${item.body.id}`)
@@ -195,11 +195,11 @@ test('PATCHing a sku that collides with another item in the same shop is a 409',
   await request(app)
     .post(`/api/shops/${shopId}/inventory-items`)
     .set('Authorization', header)
-    .send({ name: 'Item A', unit: 'each', sku: 'TAKEN-SKU' });
+    .send({ name: 'Item A', unit: 'pcs', sku: 'TAKEN-SKU' });
   const itemB = await request(app)
     .post(`/api/shops/${shopId}/inventory-items`)
     .set('Authorization', header)
-    .send({ name: 'Item B', unit: 'each' });
+    .send({ name: 'Item B', unit: 'pcs' });
 
   const res = await request(app)
     .patch(`/api/shops/${shopId}/inventory-items/${itemB.body.id}`)
@@ -216,7 +216,7 @@ test('the cross-shop overview includes sku', async () => {
   await request(app)
     .post(`/api/shops/${shopId}/inventory-items`)
     .set('Authorization', header)
-    .send({ name: 'Cola Can', unit: 'each', sku: '5012345678900' });
+    .send({ name: 'Cola Can', unit: 'pcs', sku: '5012345678900' });
 
   const res = await request(app)
     .get('/api/companies/mine/inventory-overview')

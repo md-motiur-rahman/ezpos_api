@@ -391,9 +391,23 @@ export async function createIngredient(companyId, { name, unit, allergens }) {
   return rows[0];
 }
 
+/**
+ * stock_shop_ids: the shops holding live stock of this ingredient. Every
+ * ingredient now comes from a stock item (inventory/stockIngredient.service.js),
+ * so this is what the recipe picker offers - and per shop, what a sale there
+ * will actually deduct.
+ */
 export async function listActiveIngredientsForCompany(companyId) {
   const { rows } = await query(
-    `SELECT ${INGREDIENT_COLUMNS} FROM ingredients
+    `SELECT ${INGREDIENT_COLUMNS},
+       COALESCE((
+         SELECT array_agg(DISTINCT l.shop_id)
+         FROM ingredient_inventory_links l
+         JOIN inventory_items ii ON ii.id = l.inventory_item_id AND ii.deleted_at IS NULL
+         JOIN shops s ON s.id = l.shop_id AND s.deleted_at IS NULL
+         WHERE l.ingredient_id = ingredients.id
+       ), '{}') AS stock_shop_ids
+     FROM ingredients
      WHERE company_id = $1 AND deleted_at IS NULL
      ORDER BY name`,
     [companyId]

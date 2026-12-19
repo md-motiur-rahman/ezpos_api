@@ -1469,6 +1469,46 @@ say "plan and code at the same time." When this is granted:
     10, and over-subscribing it while ~70 other test files run would trip the
     newly-added `connectionTimeoutMillis`. Confirmed still non-vacuous at 8.
 
+- **Stock items are the recipe ingredients (2026-12-19)** — requested directly:
+  adding stock ("Chicken, 10 kg") must be all it takes for a recipe to use it,
+  with no separate ingredient list or linking step, and a sale must deduct in
+  the stock's unit (200 g → 9.8 kg; 5 of 100 pcs → 95).
+  - **`inventory/stockIngredient.service.js`** keeps `ingredients` +
+    `ingredient_inventory_links` in step with stock, inside the stock write's
+    transaction (`withTransaction`). Ingredient identity = (company, lower(name),
+    recipe unit). **The deduction engine, recipe tables and routes are untouched**
+    — chosen over pointing recipes at `inventory_items` directly because the
+    master menu spans shops and stock doesn't; the name-shared ingredient is what
+    lets a sale draw down the selling shop's own "Chicken".
+  - **Units fixed** to `kg, g, l, ml, pcs` (`inventory/units.js`); recipes measure
+    in g / ml / pcs, factor 0.001 for kg and l. Input lower-cased, so `'L'` is
+    accepted and stored as `'l'`. Legacy units ('each', 'box') keep working 1:1.
+  - **Migration `1790000000000`**: `quantity_on_hand` and `low_stock_threshold` →
+    `numeric(12,3)` (a 5 g deduction from kg stock is 0.005, which 2dp lost);
+    normalises unit case; backfills an ingredient + link for every live unlinked
+    stock item. Hand-made links are left exactly as they were. `down` restores
+    2dp only.
+  - Rules: same name + unit kind twice in one shop → 409 (rolled back, nothing
+    half-created). Rename edits the ingredient in place when nothing else uses it,
+    so recipes follow. Weight ↔ pieces etc. while in a recipe → 409. Delete
+    removes the link and retires the ingredient unless a recipe uses it.
+    `allergens` accepted on stock create/update, stored on the ingredient.
+  - **Hand-set factors survive**: only a UNIT change recomputes the link's
+    factor. A rename or allergen-only edit keeps it, because pre-existing manual
+    links can carry factors the units don't imply (a sack counted `each` against
+    flour in g = 0.00004); resetting that to 1 would over-deduct 25,000×. Proven
+    non-vacuous by removing the rename guard (exactly the hand-linked test fails).
+  - Responses: stock gains `ingredientId` + `allergens`;
+    `GET /companies/mine/ingredients` gains `stockShopIds`.
+  - 14 tests in `stockAsIngredient.test.js`. **Proven non-vacuous**: setting the
+    kg factor to 1 failed exactly the three kg-dependent tests. Existing tests
+    updated: stock units `'each'` → `'pcs'`, one `'L'` assertion → `'l'`, and
+    `inventoryIngredientLinks` now expects the automatic link alongside its manual one.
+  - **Limitations**: the backfill links only one of two same-named stock items
+    in a shop. Renaming stock onto a name another shop already uses moves it to
+    that ingredient, so this shop's recipes on the old name stop deducting here.
+    Allergens are per name, so shared by every shop.
+
 ### Remaining
 
 #### Module 11 — Loyalty/Rewards Program

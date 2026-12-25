@@ -56,6 +56,7 @@ async function startGracePeriodIfNeeded(company) {
     const owner = await authRepository.findUserById(company.owner_user_id);
     if (owner) {
       await sendEmail({
+        from: config.env.billingEmailFrom,
         to: owner.email,
         ...paymentFailedWarningEmail({
           companyName: company.name,

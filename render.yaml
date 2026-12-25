@@ -72,6 +72,8 @@ services:
         sync: false
       - key: EMAIL_FROM # Module 1
         sync: false
+      - key: BILLING_EMAIL_FROM # Module 3 - optional, falls back to EMAIL_FROM
+        sync: false
       - key: FRONTEND_URL # Module 1/3 - used to build billing + verification links
         sync: false
       - key: STRIPE_SECRET_KEY # Module 3

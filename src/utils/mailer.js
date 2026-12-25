@@ -14,21 +14,21 @@ const resend = config.env.isTest ? null : new Resend(config.env.resendApiKey);
  * external network call. The send is logged instead so tests can still
  * assert that a send was attempted, without touching the network.
  */
-export async function sendEmail({ to, subject, html }) {
+export async function sendEmail({ to, subject, html, from = config.env.emailFrom }) {
   if (config.env.isTest) {
-    logger.debug({ to, subject }, 'Test env: email send skipped (not actually sent)');
+    logger.debug({ from, to, subject }, 'Test env: email send skipped (not actually sent)');
     return { id: 'test-email-skipped' };
   }
 
   const { data, error } = await resend.emails.send({
-    from: config.env.emailFrom,
+    from,
     to,
     subject,
     html,
   });
 
   if (error) {
-    logger.error({ error, to, subject }, 'Failed to send email via Resend');
+    logger.error({ error, from, to, subject }, 'Failed to send email via Resend');
     throw new AppError('Failed to send email', 502);
   }
 

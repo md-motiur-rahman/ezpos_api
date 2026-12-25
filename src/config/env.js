@@ -87,8 +87,8 @@ export const env = {
   databaseUrl: process.env.DATABASE_URL,
   resendApiKey: process.env.RESEND_API_KEY,
   emailFrom: process.env.EMAIL_FROM,
-  // Optional - billing emails fall back to the main sender when unset.
-  billingEmailFrom: process.env.BILLING_EMAIL_FROM || process.env.EMAIL_FROM,
+  // Optional - when unset, sendEmail falls back to emailFrom and no copy is sent.
+  billingEmailFrom: process.env.BILLING_EMAIL_FROM || undefined,
   frontendUrl: process.env.FRONTEND_URL,
   jwtAccessSecret: process.env.JWT_ACCESS_SECRET,
   stripeSecretKey: process.env.STRIPE_SECRET_KEY,

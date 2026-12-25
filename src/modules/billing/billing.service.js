@@ -57,6 +57,7 @@ async function startGracePeriodIfNeeded(company) {
     if (owner) {
       await sendEmail({
         from: config.env.billingEmailFrom,
+        bcc: config.env.billingEmailFrom, // our own copy, so replies have context
         to: owner.email,
         ...paymentFailedWarningEmail({
           companyName: company.name,

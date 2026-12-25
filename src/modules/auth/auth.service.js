@@ -5,8 +5,11 @@ import { AppError } from '../../utils/AppError.js';
 import { sendEmail } from '../../utils/mailer.js';
 import { logger } from '../../utils/logger.js';
 import { signAccessToken } from '../../utils/jwt.js';
+import { updateStripeCustomerEmail } from '../../utils/stripe.js';
+import { withTransaction } from '../../db/pool.js';
+import * as companyRepository from '../company/company.repository.js';
 import * as authRepository from './auth.repository.js';
-import { verificationEmail, passwordResetEmail, emailChangeConfirmation, emailChangeRequestedNotice } from './auth.emailTemplates.js';
+import { verificationEmail, passwordResetEmail, emailChangeConfirmation, emailChangeRequestedNotice, stripeEmailSyncFailedAlert } from './auth.emailTemplates.js';
 
 import { generateToken } from '../../utils/token.js';
 // ...
@@ -271,6 +274,26 @@ export async function initiateEmailChange(userId, { currentPassword, newEmail })
   }
 }
 
+/** Tells our billing inbox. Best effort: it must never hide the original error. */
+async function alertStripeEmailSyncFailed(userId, company) {
+  if (!config.env.billingEmailFrom) return;
+  try {
+    const user = await authRepository.findUserById(userId);
+    await sendEmail({
+      to: config.env.billingEmailFrom,
+      from: config.env.billingEmailFrom,
+      ...stripeEmailSyncFailedAlert({
+        companyName: company.name,
+        currentEmail: user.email,
+        newEmail: user.pending_email,
+        customerId: company.stripe_customer_id,
+      }),
+    });
+  } catch (err) {
+    logger.error({ err, userId }, 'Failed to send Stripe email sync alert');
+  }
+}
+
 export async function confirmEmailChange({ token }) {
   const hash = crypto.createHash('sha256').update(token).digest('hex');
   const tokenRow = await authRepository.findValidToken({ tokenHash: hash, purpose: 'email_change' });
@@ -279,17 +302,37 @@ export async function confirmEmailChange({ token }) {
     throw new AppError('This confirmation link is invalid or has expired', 400);
   }
 
+  const company = await companyRepository.findActiveCompanyByOwner(tokenRow.user_id);
+
   let result;
   try {
-    result = await authRepository.commitEmailChange(tokenRow.user_id);
+    result = await withTransaction(async (client) => {
+      const updated = await authRepository.commitEmailChange(tokenRow.user_id, client);
+      await authRepository.markTokenUsed(tokenRow.id, client);
+      // A reset link already sitting in the old inbox must stop working.
+      await authRepository.deleteUnusedTokens(
+        { userId: tokenRow.user_id, purpose: 'password_reset' },
+        client
+      );
+      // Last, so a Stripe failure rolls everything back and the link still works.
+      if (company?.stripe_customer_id) {
+        await updateStripeCustomerEmail({
+          customerId: company.stripe_customer_id,
+          email: updated.email,
+        });
+      }
+      return updated;
+    });
   } catch (err) {
     if (err.code === POSTGRES_UNIQUE_VIOLATION) {
       throw new AppError('That email address was taken by another account in the meantime', 409);
     }
+    if (company?.stripe_customer_id) {
+      await alertStripeEmailSyncFailed(tokenRow.user_id, company);
+    }
     throw err;
   }
 
-  await authRepository.markTokenUsed(tokenRow.id);
   // Identity has now genuinely changed - force re-login everywhere.
   await authRepository.revokeAllRefreshTokensForUser(tokenRow.user_id);
 

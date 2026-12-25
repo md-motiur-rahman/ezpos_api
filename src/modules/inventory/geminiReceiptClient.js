@@ -131,9 +131,9 @@ export async function readReceiptWithGemini(imageBase64, mimeType) {
   let response;
   let body;
   try {
-    response = await fetch(`${API_BASE}/${model}:generateContent?key=${config.env.geminiApiKey}`, {
+    response = await fetch(`${API_BASE}/${model}:generateContent`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': config.env.geminiApiKey },
       signal: controller.signal,
       body: JSON.stringify({
         contents: [

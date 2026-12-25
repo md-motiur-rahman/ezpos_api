@@ -53,3 +53,23 @@ export function emailChangeRequestedNotice(newEmail) {
     }),
   };
 }
+
+/** Sent to our own billing inbox, not to the customer. */
+export function stripeEmailSyncFailedAlert({ companyName, currentEmail, newEmail, customerId }) {
+  return {
+    subject: `Action needed: email change failed for ${companyName}`,
+    html: renderEmail({
+      heading: 'Email change failed',
+      paragraphs: [
+        `<strong>${escapeHtml(companyName)}</strong> tried to change their email, but Stripe could not be updated, so nothing was changed.`,
+        `Current email: <strong>${escapeHtml(currentEmail)}</strong><br>
+         New email: <strong>${escapeHtml(newEmail)}</strong><br>
+         Stripe customer: <strong>${escapeHtml(customerId)}</strong>`,
+        'Check the customer exists in Stripe, then ask them to click their confirmation link again. If it has expired, they can request the change again from their Account page.',
+      ],
+      button: { label: 'Open in Stripe', url: `https://dashboard.stripe.com/customers/${customerId}` },
+      footnote:
+        'Changing the email in Stripe alone does not change their EzPOS login. They may be moving away from a compromised inbox, so contact them soon.',
+    }),
+  };
+}

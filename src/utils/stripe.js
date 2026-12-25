@@ -46,6 +46,24 @@ export async function createStripeCustomer({ email, name, companyId }) {
 }
 
 /**
+ * Keeps Stripe's copy of the owner's email current, so receipts and invoices
+ * stop going to an address the owner has moved away from.
+ */
+export async function updateStripeCustomerEmail({ customerId, email }) {
+  if (config.env.isTest) {
+    return;
+  }
+
+  try {
+    // Short timeout: the caller holds a database transaction open meanwhile.
+    await stripe.customers.update(customerId, { email }, { timeout: 10_000 });
+  } catch (err) {
+    logger.error({ err, customerId }, 'Failed to update Stripe customer email');
+    throw new AppError('Failed to update your billing email. Please try the link again.', 502);
+  }
+}
+
+/**
  * Starts a hosted Stripe Checkout session in SETUP mode - it collects and
  * stores a card against the existing customer WITHOUT creating or touching a
  * subscription. Deliberately not mode: 'subscription': the trial and the

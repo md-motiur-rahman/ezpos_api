@@ -175,8 +175,10 @@ app.use(pinoHttp({ logger })); // structured request logging (method, path, stat
 // raw request body, which express.json() would otherwise have already parsed.
 app.use('/api/webhooks', webhookRoutes);
 
-app.use(express.json({ limit: '10mb' })); // Module 10.5's scanned receipt photos are the one body this app sends larger than the old 100kb default.
-app.use(express.urlencoded({ extended: true }));
+// Scanned receipt photos are the only large body this API accepts, so only that
+// path gets the big limit. Must come first: the first parser to run wins.
+app.use('/api/shops/:shopId/receipt-scan', express.json({ limit: '10mb' }));
+app.use(express.json({ limit: '1mb' }));
 
 // --- Health check ---
 app.get('/health', async (req, res) => {

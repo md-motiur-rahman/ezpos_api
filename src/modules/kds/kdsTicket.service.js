@@ -133,9 +133,3 @@ export function consumeKdsTicket(ticket, shopId) {
   }
   return { token: entry.token };
 }
-
-/** Test/introspection helper - how many unconsumed tickets are currently
- * held in memory, mirroring `kdsSocket.js`'s own `connectionCountForShop`. */
-export function pendingTicketCountForTests() {
-  return ticketsByValue.size;
-}

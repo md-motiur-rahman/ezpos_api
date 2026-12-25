@@ -66,8 +66,8 @@ export async function findValidToken({ tokenHash, purpose }) {
   return rows[0] ?? null;
 }
 
-export async function markTokenUsed(tokenId) {
-  await query(`UPDATE verification_tokens SET used_at = now() WHERE id = $1`, [tokenId]);
+export async function markTokenUsed(tokenId, client = { query }) {
+  await client.query(`UPDATE verification_tokens SET used_at = now() WHERE id = $1`, [tokenId]);
 }
 
 /**
@@ -76,8 +76,8 @@ export async function markTokenUsed(tokenId) {
  * time. These are short-lived security artifacts, not business records, so
  * a hard delete here (rather than soft-delete) is appropriate.
  */
-export async function deleteUnusedTokens({ userId, purpose }) {
-  await query(
+export async function deleteUnusedTokens({ userId, purpose }, client = { query }) {
+  await client.query(
     `DELETE FROM verification_tokens WHERE user_id = $1 AND purpose = $2 AND used_at IS NULL`,
     [userId, purpose]
   );
@@ -142,8 +142,8 @@ export async function setPendingEmail(userId, pendingEmail) {
  * if the address was taken by someone else in the meantime - caught by the
  * service layer, same pattern as createUser.
  */
-export async function commitEmailChange(userId) {
-  const { rows } = await query(
+export async function commitEmailChange(userId, client = { query }) {
+  const { rows } = await client.query(
     `UPDATE users
      SET email = pending_email, pending_email = NULL, email_verified_at = now(), updated_at = now()
      WHERE id = $1

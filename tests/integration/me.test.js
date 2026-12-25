@@ -171,6 +171,31 @@ test('POST /api/me/change-email sets pending_email and confirming updates the re
   assert.ok(afterRows[0].email_verified_at);
 });
 
+test('confirming an email change cancels a password reset link sent to the old address', async () => {
+  const user = await insertUser(uniqueEmail('old-inbox'));
+  await query('UPDATE users SET pending_email = $1 WHERE id = $2', [uniqueEmail('new-inbox'), user.id]);
+
+  const tokens = {};
+  for (const purpose of ['email_change', 'password_reset']) {
+    tokens[purpose] = crypto.randomBytes(32).toString('hex');
+    await query(
+      `INSERT INTO verification_tokens (user_id, token_hash, purpose, expires_at)
+       VALUES ($1, $2, $3, now() + interval '1 hour')`,
+      [user.id, crypto.createHash('sha256').update(tokens[purpose]).digest('hex'), purpose]
+    );
+  }
+
+  const confirmRes = await request(app)
+    .post('/api/auth/confirm-email-change')
+    .send({ token: tokens.email_change });
+  assert.equal(confirmRes.status, 200);
+
+  const resetRes = await request(app)
+    .post('/api/auth/reset-password')
+    .send({ token: tokens.password_reset, newPassword: 'attackerpassword123' });
+  assert.equal(resetRes.status, 400);
+});
+
 test('POST /api/me/change-email rejects an email already in use', async () => {
   const takenEmail = uniqueEmail('taken');
   await insertUser(takenEmail);

@@ -4,7 +4,7 @@ const REFRESH_TOKEN_COOKIE = 'refreshToken';
 const REFRESH_TOKEN_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000; // matches auth.service.js's REFRESH_TOKEN_TTL_MS
 
 /**
- * The dashboard (ezposfrontend.vercel.app) and this API (onrender.com) are
+ * The dashboard (www.ezpos.co.uk) and this API (onrender.com) are
  * different origins, so the browser only sends this cookie back cross-site
  * if it's SameSite=None + Secure - Lax/Strict are same-site-only and would
  * silently never be sent. Secure requires HTTPS, which local dev doesn't

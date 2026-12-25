@@ -434,8 +434,7 @@ these landing routes:
 - `/confirm-email-change?token=…`
 - `/billing` — linked from billing-failure emails
 
-> `FRONTEND_URL` is currently the placeholder `https://REPLACE-ME.vercel.app` on the
-> production API. Until it is set to the real domain, every emailed link is broken.
+> `FRONTEND_URL` is `https://www.ezpos.co.uk` on the production API.
 
 **Profile — `/api/me`:** `GET` and `PATCH { fullName }` return
 `{ id, email, fullName, emailVerified, pendingEmail }`.

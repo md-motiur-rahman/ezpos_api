@@ -41,3 +41,13 @@ jobs:
           NODE_ENV: test
           PORT: 4099
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/pos_test
+          # Dummy values: src/config/env.js refuses to start without them, and
+          # the test environment never calls Stripe or Resend for real.
+          RESEND_API_KEY: re_test
+          EMAIL_FROM: test@example.com
+          FRONTEND_URL: http://localhost:3000
+          JWT_ACCESS_SECRET: ci-only-secret
+          STRIPE_SECRET_KEY: sk_test_ci
+          STRIPE_SHOP_PRICE_ID: price_shop_ci
+          STRIPE_ADDON_HEALTH_SAFETY_PRICE_ID: price_hs_ci
+          STRIPE_WEBHOOK_SECRET: whsec_ci

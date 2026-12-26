@@ -5,7 +5,7 @@ import { verifyAccessToken } from '../../src/utils/jwt.js';
  * Puts a card "on file" for the company owned by this auth header.
  *
  * createShop refuses to start a subscription without one (Stripe will happily
- * begin a trial uncarded and then fail the renewal 14 days later), so almost
+ * begin a trial uncarded and then fail the renewal 30 days later), so almost
  * every fixture in this suite needs this before it can create its shop.
  *
  * Writes the flag directly rather than going through checkout: the real path

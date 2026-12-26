@@ -73,7 +73,7 @@ test('a company has no trial_ends_at before its first shop exists', async () => 
   assert.equal(await trialEndsAt(userId), null);
 });
 
-test('creating the first ever shop sets trial_ends_at about 14 days out', async () => {
+test('creating the first ever shop sets trial_ends_at about 30 days out', async () => {
   const { userId, header } = await setupCompany('single');
 
   await request(app).post('/api/shops').set('Authorization', header).send(VALID_SHOP);
@@ -81,7 +81,7 @@ test('creating the first ever shop sets trial_ends_at about 14 days out', async 
   const endsAt = await trialEndsAt(userId);
   assert.ok(endsAt);
   const daysOut = (new Date(endsAt).getTime() - Date.now()) / DAY_MS;
-  assert.ok(daysOut > 13.9 && daysOut < 14.1, `expected ~14 days, got ${daysOut}`);
+  assert.ok(daysOut > 29.9 && daysOut < 30.1, `expected ~30 days, got ${daysOut}`);
 });
 
 test('GET /api/companies/mine exposes trialEndsAt', async () => {

@@ -62,6 +62,10 @@ export async function login({ staffIdCode, pin }) {
   }
   const matched = matches[0];
 
+  if (matched.owner_access_status === 'banned') {
+    throw new AppError("This shop's account is not active. Please contact the owner.", 409);
+  }
+
   if (
     isBillingLocked({
       subscription_status: matched.subscription_status,

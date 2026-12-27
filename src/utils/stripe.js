@@ -292,6 +292,40 @@ export async function cancelSubscriptionAtPeriodEnd({ subscriptionId }) {
 }
 
 /**
+ * Stops (or restarts) all charging for a banned company. New invoices are
+ * voided while paused, so nobody is billed later for time they were locked out.
+ * Pausing doesn't stop Stripe retrying invoices that were already open, so
+ * those have automatic collection switched off and on alongside it.
+ *
+ * A subscription Stripe no longer has, or has already ended, has nothing to
+ * charge, so it must not stop a ban from going through.
+ */
+export async function setSubscriptionPaused({ subscriptionId, paused }) {
+  if (config.env.isTest) {
+    return;
+  }
+
+  try {
+    const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+    if (!['canceled', 'incomplete_expired'].includes(subscription.status)) {
+      await stripe.subscriptions.update(subscriptionId, {
+        pause_collection: paused ? { behavior: 'void' } : '',
+      });
+    }
+    for await (const invoice of stripe.invoices.list({ subscription: subscriptionId, status: 'open' })) {
+      await stripe.invoices.update(invoice.id, { auto_advance: !paused });
+    }
+  } catch (err) {
+    if (err.code === 'resource_missing') {
+      logger.warn({ subscriptionId }, 'No such Stripe subscription - nothing to pause or resume');
+      return;
+    }
+    logger.error({ err, subscriptionId, paused }, 'Failed to pause or resume Stripe payments');
+    throw new AppError('Stripe could not be updated, so nothing was changed. Please try again.', 502);
+  }
+}
+
+/**
  * Verifies a webhook actually came from Stripe and returns the parsed event.
  *
  * Requires the RAW request body - if Express's JSON parser has already turned

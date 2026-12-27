@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { verifyAccessToken } from '../../utils/jwt.js';
+import { isOwnerBlocked } from '../auth/auth.repository.js';
 import * as staffAuthRepository from './staffAuth.repository.js';
 import { isSessionExpired } from './staffSession.access.js';
 
@@ -31,19 +32,25 @@ import { isSessionExpired } from './staffSession.access.js';
  * treating it as "not authenticated" would turn an outage into a
  * misleading 401.
  *
- * Tries the cheap, local, no-DB JWT check first, exactly as before; only
- * falls through to a staff-session DB lookup if that fails.
+ * Tries the JWT first (plus one lookup that the owner isn't suspended or
+ * banned); only falls through to a staff-session lookup if that fails.
  */
 export async function resolveActorFromToken(token) {
   if (!token) {
     return null;
   }
 
+  let payload = null;
   try {
-    const payload = verifyAccessToken(token);
-    return { type: 'owner', id: payload.sub, email: payload.email };
+    payload = verifyAccessToken(token);
   } catch {
     // Not a valid owner JWT - fall through to a staff session check.
+  }
+  if (payload) {
+    // Outside the try: a database failure here must surface as a 500.
+    return (await isOwnerBlocked(payload.sub))
+      ? null
+      : { type: 'owner', id: payload.sub, email: payload.email };
   }
 
   const tokenHash = crypto.createHash('sha256').update(token).digest('hex');

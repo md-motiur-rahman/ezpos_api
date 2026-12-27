@@ -12,6 +12,7 @@
     "start": "node src/server.js",
     "pretest": "NODE_ENV=test npm run migrate:up",
     "test": "NODE_ENV=test node --test",
+    "admin:create": "node src/scripts/createAdmin.js",
     "migrate:create": "node-pg-migrate create --migrations-dir src/db/migrations --",
     "migrate:up": "node-pg-migrate up --migrations-dir src/db/migrations --envPath .env.${NODE_ENV:-development}",
     "migrate:down": "node-pg-migrate down --migrations-dir src/db/migrations --envPath .env.${NODE_ENV:-development}"
@@ -36,6 +37,7 @@
   "devDependencies": {
     "node-pg-migrate": "^9.0.0",
     "pino-pretty": "^13.1.3",
+    "qrcode-terminal": "^0.12.0",
     "supertest": "^7.0.0"
   },
   "allowScripts": {

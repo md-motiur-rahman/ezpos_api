@@ -264,7 +264,7 @@ say "plan and code at the same time." When this is granted:
       opposite of 7.7's wastage 409, on purpose). An ingredient with no link
       (or one pointing at a soft-deleted item) is skipped and reported in the
       return value, never blocking the rest of the sale.
-- **Module 8 — Health & Safety Add-on (8.1–8.4, complete):**
+- **Module 8 — Health & Safety (8.1–8.4, complete):**
   - **8.1** Shelf-life configuration per inventory item — two nullable
     `integer` columns on `inventory_items`, `shelf_life_days` (sealed) and
     `shelf_life_opened_days` (once opened/prepped), confirmed directly as
@@ -1537,6 +1537,31 @@ say "plan and code at the same time." When this is granted:
   `scannedByName` on every scan response; null on older scans. Test in
   `inventoryScan.test.js`; **proven non-vacuous** by saving null (exactly that
   test fails).
+
+- **Health & safety is included, not an add-on (2026-12-27)** — confirmed
+  directly. It was never enforced, so nothing changes for shops; it can just no
+  longer be bought, and `STRIPE_ADDON_HEALTH_SAFETY_PRICE_ID` is gone. The
+  generic add-on billing stays for the planned AI reporting add-on: put a price
+  in `config.env.stripeAddonPriceIds` and it is on sale (no other list).
+
+- **Admin dashboard API (2026-12-27)** — `/api/admin`, for Nabil only, with a
+  separate frontend project (not built yet). Migration `1790200000000`.
+  - **Own accounts** (`admins`, `admin_sessions`, `admin_backup_codes`): password
+    plus authenticator code, opaque DB sessions (30 min idle, 12 h maximum). No
+    sign-up route: `npm run admin:create` creates or fully resets the account.
+    Each code works once, claimed atomically. `ADMIN_SECRET_KEY` (optional env,
+    32+ chars) encrypts the authenticator secret; without it sign-in is a 503.
+  - **`users.access_status`**: `active` | `suspended` (owner locked out, shops
+    keep selling) | `banned` (owner and staff out, Stripe paused). Enforced in
+    `requireAuth`, `resolveActorFromToken`, `findValidSessionContext`, and both
+    logins. `requireAuth` is therefore now ASYNC and does one DB lookup.
+  - Blocked logins return **409, not 403**: the web dashboard shows a 409's
+    message as is, but reads a 403 on sign-in as "email not verified".
+  - Stripe runs last inside the transaction, so a Stripe failure changes
+    nothing. Already-open invoices need `auto_advance` switched off separately.
+  - The admin's reason lives in `admin_actions` only, never in client emails.
+  - `subscription_status` is null for a brand-new trial (only
+    `customer.subscription.updated` sets it), so the client list derives it.
 
 ### Remaining
 

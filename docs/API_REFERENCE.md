@@ -507,13 +507,10 @@ kdsEnabled, rotaEnabled, vatRegistered, defaultVatRate, createdAt, updatedAt }`.
   order time. The API will not block a sale over an owner's misconfiguration, so the
   **frontend should warn on the shop settings screen**.
 
-**Add-ons:** `POST /:shopId/addons { addonType: 'health_safety' }` (402 if billing
-locked), `GET /:shopId/addons`, `DELETE /:shopId/addons/:addonType`.
-`health_safety` is the only type today.
-
-> **The add-on is not enforced.** Nothing in the health & safety module checks
-> whether it is active — the scan endpoints work either way. Gate the H&S UI on the
-> add-on yourself if that is the product intent.
+**Add-ons:** `POST /:shopId/addons { addonType }` (402 if billing locked),
+`GET /:shopId/addons`, `DELETE /:shopId/addons/:addonType`.
+**None are on sale today**, so every `addonType` is a 400. Health & safety is
+included with every shop.
 
 ### Master menu — `/api/companies/mine/…`
 
@@ -1200,8 +1197,8 @@ Ranked by how much time each will cost you.
    without the permission.
 9. **An owner cannot clock in** — 400, not 403.
 10. **Every rota route 400s when `rotaEnabled` is false.** Hide the section.
-11. **`kdsEnabled` and the `health_safety` add-on are NOT enforced by the API.**
-    `rotaEnabled` is. If the product intends those to gate access, the frontend must
+11. **`kdsEnabled` is NOT enforced by the API.**
+    `rotaEnabled` is. If the product intends it to gate access, the frontend must
     do it.
 12. **A £0 order can never be marked paid** and stays `open` forever.
 13. **Unlinked ingredients silently skip deduction** with no error. Surface them as

@@ -4,9 +4,13 @@ import crypto from 'node:crypto';
 import bcrypt from 'bcrypt';
 import request from 'supertest';
 import app from '../../src/app.js';
+import config from '../../src/config/index.js';
 import { query } from '../../src/db/pool.js';
 import { signAccessToken } from '../../src/utils/jwt.js';
 import { enablePaymentMethod } from '../helpers/billing.js';
+
+// Nothing is on sale today, so these tests put a pretend add-on on sale.
+config.env.stripeAddonPriceIds.test_addon = 'price_test_addon';
 
 function uniqueEmail(label) {
   return `${label}-${crypto.randomUUID()}@example.com`;
@@ -75,7 +79,7 @@ test('add-on endpoints reject requests with no auth token', async () => {
 
   const postRes = await request(app)
     .post(`/api/shops/${shopId}/addons`)
-    .send({ addonType: 'health_safety' });
+    .send({ addonType: 'test_addon' });
   const getRes = await request(app).get(`/api/shops/${shopId}/addons`);
 
   assert.equal(postRes.status, 401);
@@ -90,10 +94,10 @@ test('POST addons activates the add-on and creates a billing line item', async (
   const res = await request(app)
     .post(`/api/shops/${shopId}/addons`)
     .set('Authorization', header)
-    .send({ addonType: 'health_safety' });
+    .send({ addonType: 'test_addon' });
 
   assert.equal(res.status, 201);
-  assert.equal(res.body.addonType, 'health_safety');
+  assert.equal(res.body.addonType, 'test_addon');
 
   const rows = await addonRows(shopId);
   assert.equal(rows.length, 1);
@@ -106,11 +110,11 @@ test('POST addons rejects activating the same add-on twice', async () => {
   await request(app)
     .post(`/api/shops/${shopId}/addons`)
     .set('Authorization', header)
-    .send({ addonType: 'health_safety' });
+    .send({ addonType: 'test_addon' });
   const res = await request(app)
     .post(`/api/shops/${shopId}/addons`)
     .set('Authorization', header)
-    .send({ addonType: 'health_safety' });
+    .send({ addonType: 'test_addon' });
 
   assert.equal(res.status, 409);
 });
@@ -126,6 +130,21 @@ test('POST addons rejects an unknown addonType', async () => {
   assert.equal(res.status, 400);
 });
 
+test('health & safety is included with every shop, so it cannot be bought', async () => {
+  const { header, shopId } = await setupShop();
+
+  const buy = await request(app)
+    .post(`/api/shops/${shopId}/addons`)
+    .set('Authorization', header)
+    .send({ addonType: 'health_safety' });
+  assert.equal(buy.status, 400);
+
+  const scans = await request(app)
+    .get(`/api/shops/${shopId}/inventory-scans`)
+    .set('Authorization', header);
+  assert.equal(scans.status, 200);
+});
+
 test('POST addons returns 404 for a shop belonging to another company', async () => {
   const ownerA = await setupShop();
   const ownerB = await setupShop();
@@ -133,7 +152,7 @@ test('POST addons returns 404 for a shop belonging to another company', async ()
   const res = await request(app)
     .post(`/api/shops/${ownerA.shopId}/addons`)
     .set('Authorization', ownerB.header)
-    .send({ addonType: 'health_safety' });
+    .send({ addonType: 'test_addon' });
 
   assert.equal(res.status, 404);
 });
@@ -144,7 +163,7 @@ test('POST addons returns 400 for a malformed shop id', async () => {
   const res = await request(app)
     .post('/api/shops/not-a-uuid/addons')
     .set('Authorization', header)
-    .send({ addonType: 'health_safety' });
+    .send({ addonType: 'test_addon' });
 
   assert.equal(res.status, 400);
 });
@@ -160,12 +179,12 @@ test('GET addons lists only active add-ons for that shop', async () => {
   await request(app)
     .post(`/api/shops/${shopId}/addons`)
     .set('Authorization', header)
-    .send({ addonType: 'health_safety' });
+    .send({ addonType: 'test_addon' });
 
   const res = await request(app).get(`/api/shops/${shopId}/addons`).set('Authorization', header);
   assert.equal(res.status, 200);
   assert.equal(res.body.length, 1);
-  assert.equal(res.body[0].addonType, 'health_safety');
+  assert.equal(res.body[0].addonType, 'test_addon');
 });
 
 // --- DELETE /api/shops/:shopId/addons/:addonType ---
@@ -175,10 +194,10 @@ test('DELETE addons deactivates and removes it from the active list', async () =
   await request(app)
     .post(`/api/shops/${shopId}/addons`)
     .set('Authorization', header)
-    .send({ addonType: 'health_safety' });
+    .send({ addonType: 'test_addon' });
 
   const res = await request(app)
-    .delete(`/api/shops/${shopId}/addons/health_safety`)
+    .delete(`/api/shops/${shopId}/addons/test_addon`)
     .set('Authorization', header);
   assert.equal(res.status, 200);
 
@@ -193,7 +212,7 @@ test('DELETE addons returns 404 when the add-on is not active', async () => {
   const { header, shopId } = await setupShop();
 
   const res = await request(app)
-    .delete(`/api/shops/${shopId}/addons/health_safety`)
+    .delete(`/api/shops/${shopId}/addons/test_addon`)
     .set('Authorization', header);
 
   assert.equal(res.status, 404);
@@ -205,12 +224,12 @@ test('an add-on can be reactivated after being deactivated', async () => {
   await request(app)
     .post(`/api/shops/${shopId}/addons`)
     .set('Authorization', header)
-    .send({ addonType: 'health_safety' });
-  await request(app).delete(`/api/shops/${shopId}/addons/health_safety`).set('Authorization', header);
+    .send({ addonType: 'test_addon' });
+  await request(app).delete(`/api/shops/${shopId}/addons/test_addon`).set('Authorization', header);
   const res = await request(app)
     .post(`/api/shops/${shopId}/addons`)
     .set('Authorization', header)
-    .send({ addonType: 'health_safety' });
+    .send({ addonType: 'test_addon' });
 
   assert.equal(res.status, 201);
 
@@ -243,11 +262,11 @@ test('the same add-on on a second shop succeeds and shares one line item', async
   const first = await request(app)
     .post(`/api/shops/${shopId}/addons`)
     .set('Authorization', header)
-    .send({ addonType: 'health_safety' });
+    .send({ addonType: 'test_addon' });
   const second = await request(app)
     .post(`/api/shops/${secondShopId}/addons`)
     .set('Authorization', header)
-    .send({ addonType: 'health_safety' });
+    .send({ addonType: 'test_addon' });
 
   assert.equal(first.status, 201);
   assert.equal(second.status, 201);
@@ -266,19 +285,19 @@ test('the add-on stays active on the other shop after one shop deactivates it', 
   await request(app)
     .post(`/api/shops/${shopId}/addons`)
     .set('Authorization', header)
-    .send({ addonType: 'health_safety' });
+    .send({ addonType: 'test_addon' });
   await request(app)
     .post(`/api/shops/${secondShopId}/addons`)
     .set('Authorization', header)
-    .send({ addonType: 'health_safety' });
+    .send({ addonType: 'test_addon' });
 
-  await request(app).delete(`/api/shops/${shopId}/addons/health_safety`).set('Authorization', header);
+  await request(app).delete(`/api/shops/${shopId}/addons/test_addon`).set('Authorization', header);
 
   const listRes = await request(app)
     .get(`/api/shops/${secondShopId}/addons`)
     .set('Authorization', header);
   assert.equal(listRes.body.length, 1);
-  assert.equal(listRes.body[0].addonType, 'health_safety');
+  assert.equal(listRes.body[0].addonType, 'test_addon');
 
   const rows = await addonRows(shopId);
   assert.ok(rows[0].deleted_at); // deactivated on this shop only
@@ -296,7 +315,7 @@ test('closing a non-last shop soft-deletes its add-ons too', async () => {
   await request(app)
     .post(`/api/shops/${shopId}/addons`)
     .set('Authorization', header)
-    .send({ addonType: 'health_safety' });
+    .send({ addonType: 'test_addon' });
 
   await request(app).delete(`/api/shops/${shopId}`).set('Authorization', header);
 
@@ -309,7 +328,7 @@ test('closing the last shop soft-deletes its add-ons too', async () => {
   await request(app)
     .post(`/api/shops/${shopId}/addons`)
     .set('Authorization', header)
-    .send({ addonType: 'health_safety' });
+    .send({ addonType: 'test_addon' });
 
   await request(app).delete(`/api/shops/${shopId}`).set('Authorization', header);
 

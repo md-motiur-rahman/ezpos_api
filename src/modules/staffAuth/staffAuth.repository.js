@@ -15,10 +15,11 @@ import { query } from '../../db/pool.js';
 export async function findLoginContextsByStaffIdCode(staffIdCode) {
   const { rows } = await query(
     `SELECT s.id, s.full_name, s.role, s.pin_hash, s.shop_id,
-            c.subscription_status, c.grace_period_ends_at
+            c.subscription_status, c.grace_period_ends_at, u.access_status AS owner_access_status
      FROM staff s
      JOIN shops sh ON sh.id = s.shop_id AND sh.deleted_at IS NULL
      JOIN companies c ON c.id = sh.company_id AND c.deleted_at IS NULL
+     JOIN users u ON u.id = c.owner_user_id
      WHERE s.staff_id_code = $1 AND s.deleted_at IS NULL`,
     [staffIdCode]
   );
@@ -37,13 +38,17 @@ export async function createSession(staffId, tokenHash) {
  * Joining staff with `deleted_at IS NULL` means a deactivated staff member's
  * session simply stops matching here - no explicit revocation step needed
  * when a staff member is deactivated (resolves the Module 4.2 dependency
- * note as a consequence of this query, not extra code).
+ * note as a consequence of this query, not extra code). A banned owner's
+ * staff stop matching the same way; a merely suspended owner's staff do not.
  */
 export async function findValidSessionContext(tokenHash) {
   const { rows } = await query(
     `SELECT ss.id, ss.staff_id, ss.last_active_at, s.full_name, s.role, s.shop_id
      FROM staff_sessions ss
      JOIN staff s ON s.id = ss.staff_id AND s.deleted_at IS NULL
+     JOIN shops sh ON sh.id = s.shop_id
+     JOIN companies c ON c.id = sh.company_id
+     JOIN users u ON u.id = c.owner_user_id AND u.access_status <> 'banned'
      WHERE ss.token_hash = $1 AND ss.revoked_at IS NULL`,
     [tokenHash]
   );

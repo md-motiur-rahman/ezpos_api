@@ -1,3 +1,5 @@
+import config from '../config/index.js';
+
 /** Escape user-supplied text (company name, email address) before it goes into email HTML. */
 export function escapeHtml(value) {
   return String(value)
@@ -43,7 +45,7 @@ export function renderEmail({ heading, paragraphs, button, footnote }) {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f5f5f5">
 <tr><td align="center" style="padding:32px 16px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;">
-<tr><td style="padding:0 0 20px;${FONT}font-size:22px;line-height:28px;font-weight:700;color:#171717;">EzPOS</td></tr>
+<tr><td style="padding:0 0 20px;${FONT}font-size:22px;line-height:28px;font-weight:700;color:#171717;"><img src="${escapeHtml(config.env.frontendUrl)}/logo-email.png" width="158" height="44" alt="EzPOS" style="display:block;border:0;"></td></tr>
 <tr><td bgcolor="#ffffff" style="padding:32px;border:1px solid #e5e5e5;border-radius:12px;">
 <h1 style="margin:0 0 16px;${FONT}font-size:24px;line-height:32px;font-weight:700;color:#171717;">${heading}</h1>
 ${body}

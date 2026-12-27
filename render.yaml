@@ -68,11 +68,17 @@ services:
       # and stored server-side, not JWTs.)
       - key: JWT_ACCESS_SECRET # Module 1
         sync: false
+      # Optional: admin sign-in is off without it. Must match the value used
+      # when the admin account was created.
+      - key: ADMIN_SECRET_KEY
+        sync: false
       - key: RESEND_API_KEY # Module 1 - verification/notification email
         sync: false
       - key: EMAIL_FROM # Module 1
         sync: false
       - key: BILLING_EMAIL_FROM # Module 3 - optional, falls back to EMAIL_FROM
+        sync: false
+      - key: SUPPORT_EMAIL_FROM # Admin - optional, falls back to BILLING_EMAIL_FROM
         sync: false
       - key: FRONTEND_URL # Module 1/3 - used to build billing + verification links
         sync: false
@@ -81,6 +87,4 @@ services:
       - key: STRIPE_WEBHOOK_SECRET # Module 3
         sync: false
       - key: STRIPE_SHOP_PRICE_ID # Module 3
-        sync: false
-      - key: STRIPE_ADDON_HEALTH_SAFETY_PRICE_ID # Module 3
         sync: false

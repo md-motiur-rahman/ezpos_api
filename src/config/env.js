@@ -23,7 +23,6 @@ const requiredVars = [
   'JWT_ACCESS_SECRET',
   'STRIPE_SECRET_KEY',
   'STRIPE_SHOP_PRICE_ID',
-  'STRIPE_ADDON_HEALTH_SAFETY_PRICE_ID',
   'STRIPE_WEBHOOK_SECRET',
 ];
 
@@ -38,6 +37,14 @@ function validateEnv() {
 }
 
 validateEnv();
+
+// Sender for account emails (suspended, banned, restored); clients reply to it.
+const supportEmailFrom =
+  process.env.SUPPORT_EMAIL_FROM || process.env.BILLING_EMAIL_FROM || process.env.EMAIL_FROM;
+
+if (process.env.ADMIN_SECRET_KEY && process.env.ADMIN_SECRET_KEY.length < 32) {
+  throw new Error('ADMIN_SECRET_KEY must be at least 32 characters.');
+}
 
 /**
  * A whole, non-negative count from an OPTIONAL env var — unset or blank
@@ -89,16 +96,21 @@ export const env = {
   emailFrom: process.env.EMAIL_FROM,
   // Optional - when unset, sendEmail falls back to emailFrom and no copy is sent.
   billingEmailFrom: process.env.BILLING_EMAIL_FROM || undefined,
+  // The bare address shown to customers, from "Name <address>" or "address".
+  supportEmail: supportEmailFrom.replace(/^.*<(.+)>.*$/, '$1'),
+  supportEmailFrom,
   frontendUrl: process.env.FRONTEND_URL,
   jwtAccessSecret: process.env.JWT_ACCESS_SECRET,
   stripeSecretKey: process.env.STRIPE_SECRET_KEY,
   stripeShopPriceId: process.env.STRIPE_SHOP_PRICE_ID,
-  // Keyed by addon_type so adding a future add-on is one env var + one entry
-  // here, with no other structural change.
-  stripeAddonPriceIds: {
-    health_safety: process.env.STRIPE_ADDON_HEALTH_SAFETY_PRICE_ID,
-  },
+  // Every add-on on sale, as addon_type -> Stripe price id. None today: health
+  // & safety is included with every shop. Adding one is an env var + an entry.
+  stripeAddonPriceIds: {},
   stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET,
+
+  // Encrypts the admin's authenticator secret. Optional: without it, admin
+  // sign-in is simply off.
+  adminSecretKey: process.env.ADMIN_SECRET_KEY || null,
 
   // --- Receipt scanning (10.5), all optional: absent means the feature is
   // simply off (the frontend falls back to reading the receipt on-device)

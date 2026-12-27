@@ -193,7 +193,7 @@ test('add-on activation is blocked with 402 once the grace period has expired', 
   const res = await request(app)
     .post(`/api/shops/${shopId}/addons`)
     .set('Authorization', header)
-    .send({ addonType: 'health_safety' });
+    .send({ addonType: 'any_addon' });
 
   assert.equal(res.status, 402);
 });

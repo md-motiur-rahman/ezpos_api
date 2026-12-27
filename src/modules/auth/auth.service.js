@@ -143,6 +143,14 @@ export async function login({ email, password }) {
   }
 
   // Safe to be specific here - they've already proven they know the password.
+  if (user.access_status !== 'active') {
+    // 409, not 403: the dashboard reads a 403 here as "email not verified".
+    throw new AppError(
+      `Your account has been ${user.access_status}. Contact ${config.env.supportEmail} for help.`,
+      409
+    );
+  }
+
   if (!user.email_verified_at) {
     throw new AppError('Please verify your email before logging in', 403);
   }
@@ -165,6 +173,9 @@ export async function refresh({ refreshToken }) {
   await authRepository.revokeRefreshToken(tokenRow.id);
 
   const user = await authRepository.findUserById(tokenRow.user_id);
+  if (user.access_status !== 'active') {
+    throw new AppError('Invalid or expired refresh token', 401);
+  }
   const accessToken = signAccessToken(user);
   const newRefreshToken = await issueRefreshToken(user.id);
 

@@ -33,6 +33,7 @@ import wastageLogRoutes from './modules/wastage/wastageLog.routes.js';
 import inventoryScanRoutes from './modules/healthSafety/inventoryScan.routes.js';
 import orderRoutes from './modules/orders/order.routes.js';
 import kdsRoutes from './modules/kds/kds.routes.js';
+import adminRoutes from './modules/admin/admin.routes.js';
 
 const app = express();
 
@@ -245,6 +246,7 @@ app.use('/api/shops/:shopId/kds', kdsRoutes);
 app.use('/api/shops', shopRoutes);
 app.use('/api/staff-auth', staffAuthRoutes);
 app.use('/api/staff-permissions', staffPermissionRoutes);
+app.use('/api/admin', adminRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

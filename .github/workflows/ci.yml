@@ -49,5 +49,4 @@ jobs:
           JWT_ACCESS_SECRET: ci-only-secret
           STRIPE_SECRET_KEY: sk_test_ci
           STRIPE_SHOP_PRICE_ID: price_shop_ci
-          STRIPE_ADDON_HEALTH_SAFETY_PRICE_ID: price_hs_ci
           STRIPE_WEBHOOK_SECRET: whsec_ci

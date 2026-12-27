@@ -2,7 +2,7 @@ import { query } from '../../db/pool.js';
 
 export async function findUserByEmail(email) {
   const { rows } = await query(
-    `SELECT id, email, password_hash, full_name, email_verified_at
+    `SELECT id, email, password_hash, full_name, email_verified_at, access_status
      FROM users
      WHERE email = $1 AND deleted_at IS NULL`,
     [email]
@@ -12,12 +12,18 @@ export async function findUserByEmail(email) {
 
 export async function findUserById(id) {
   const { rows } = await query(
-    `SELECT id, email, password_hash, full_name, email_verified_at, pending_email
+    `SELECT id, email, password_hash, full_name, email_verified_at, pending_email, access_status
      FROM users
      WHERE id = $1 AND deleted_at IS NULL`,
     [id]
   );
   return rows[0] ?? null;
+}
+
+/** Whether an admin has suspended or banned this owner. */
+export async function isOwnerBlocked(id) {
+  const { rows } = await query(`SELECT access_status <> 'active' AS blocked FROM users WHERE id = $1`, [id]);
+  return rows[0]?.blocked ?? false;
 }
 
 /**
@@ -112,8 +118,8 @@ export async function updatePassword(userId, passwordHash) {
 }
 
 /** Used on password reset - any existing sessions should not survive it. */
-export async function revokeAllRefreshTokensForUser(userId) {
-  await query(
+export async function revokeAllRefreshTokensForUser(userId, client = { query }) {
+  await client.query(
     `UPDATE refresh_tokens SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL`,
     [userId]
   );
